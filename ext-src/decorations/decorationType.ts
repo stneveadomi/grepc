@@ -2,6 +2,12 @@ import { ChildDecorationModel, Rule } from '../rules/rule';
 import * as vscode from 'vscode';
 import { IntersectingRangeData } from './intersectingRangeData';
 
+function matchAllOccurrences(text: string, expression: string, flags = '') {
+    const globalFlags = flags.includes('g') ? flags : `${flags}g`;
+    // matchAll advances after empty matches, which can still carry before/after decorations.
+    return text.matchAll(new RegExp(expression, globalFlags));
+}
+
 /**
  * DecorationTypeWrapper is a pseudo-wrapper class for the vscode
  * api for {@link vscode.TextEditorDecorationType TextEditorDecorationType}.
@@ -171,17 +177,16 @@ export class DecorationTypeWrapper {
         const textRange = this.getFullLineRange(contentChange.range);
         const text = this.document.getText(textRange);
         this.logger.debug(`${this.toString()} checking matches over "${text}"`);
-        const regEx = new RegExp(this.rule.regularExpression, this.rule.regularExpressionFlags || 'g');
-
-        let match;
-
         const insertIndex = intersectingRangeData.insertIndex!;
         let occurrence = insertIndex + 1;
         const offset = this.document.offsetAt(textRange.start);
 
         const newDecorations: vscode.DecorationOptions[] = [];
         const newOccurrences: vscode.Range[] = [];
-        while ((match = regEx.exec(text)) && occurrence < (this.rule.maxOccurrences ?? 1000)) {
+        for (const match of matchAllOccurrences(text, this.rule.regularExpression, this.rule.regularExpressionFlags)) {
+            if (occurrence >= (this.rule.maxOccurrences ?? 1000)) {
+                break;
+            }
             const startPos = this.document.positionAt(offset + match.index);
             const endPos = this.document.positionAt(offset + match.index + match[0].length);
             const range = new vscode.Range(startPos, endPos);
@@ -322,10 +327,11 @@ export class DecorationTypeWrapper {
             return;
         }
 
-        const regEx = new RegExp(rule.regularExpression, rule.regularExpressionFlags || 'g');
-        let match;
         let occurrence = 0;
-        while ((match = regEx.exec(document.getText())) && decorations.length < (rule.maxOccurrences ?? 1000)) {
+        for (const match of matchAllOccurrences(document.getText(), rule.regularExpression, rule.regularExpressionFlags)) {
+            if (decorations.length >= (rule.maxOccurrences ?? 1000)) {
+                break;
+            }
             occurrence++;
             const startPos = document.positionAt(match.index);
             const endPos = document.positionAt(match.index + match[0].length);

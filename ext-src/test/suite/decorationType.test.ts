@@ -131,3 +131,122 @@ suite('DecorationTypeWrapper', () => {
         assert.ok(observed.isEqual(textDoc.lineAt(range1.start.line).range.union(textDoc.lineAt(range1.end.line).range)));
     });
 });
+
+suite('Regex occurrence scans', () => {
+    const logger = vscode.window.createOutputChannel('grepc regex tests', { log: true });
+
+    suiteTeardown(() => logger.dispose());
+
+    function ruleFor(pattern: string, flags?: string) {
+        const rule = new Rule('fixture rule');
+        rule.enabled = true;
+        rule.regularExpression = pattern;
+        rule.regularExpressionFlags = flags;
+        rule.maxOccurrences = 5;
+        return rule;
+    }
+
+    function rangesOf(wrapper: DecorationTypeWrapper) {
+        return wrapper.activeOccurrences.map(({ start, end }) => [start.line, start.character, end.line, end.character]);
+    }
+
+    test('keeps ordinary default and explicit global highlights', async () => {
+        const doc = await vscode.workspace.openTextDocument({ content: 'TODO and todo\ntodo' });
+        for (const [flags, expected] of [
+            [
+                undefined,
+                [
+                    [0, 9, 0, 13],
+                    [1, 0, 1, 4],
+                ],
+            ],
+            [
+                'gi',
+                [
+                    [0, 0, 0, 4],
+                    [0, 9, 0, 13],
+                    [1, 0, 1, 4],
+                ],
+            ],
+        ] as const) {
+            const wrapper = new DecorationTypeWrapper(doc, ruleFor('todo', flags), logger);
+            try {
+                wrapper.updateOccurrences(doc);
+                assert.deepStrictEqual(rangesOf(wrapper), expected);
+            } finally {
+                wrapper.dispose();
+            }
+        }
+    });
+
+    test('finds distinct full-document matches with an i-only rule', async () => {
+        const doc = await vscode.workspace.openTextDocument({ content: 'TODO and todo\ntodo' });
+        const wrapper = new DecorationTypeWrapper(doc, ruleFor('todo', 'i'), logger);
+        try {
+            wrapper.updateOccurrences(doc);
+            assert.deepStrictEqual(rangesOf(wrapper), [
+                [0, 0, 0, 4],
+                [0, 9, 0, 13],
+                [1, 0, 1, 4],
+            ]);
+        } finally {
+            wrapper.dispose();
+        }
+    });
+
+    test('keeps distinct empty ranges and advances over a whole Unicode character', async () => {
+        const doc = await vscode.workspace.openTextDocument({ content: '😀a' });
+        const rule = ruleFor('(?=.)', 'u');
+        rule.before.contentText = '|';
+        const wrapper = new DecorationTypeWrapper(doc, rule, logger);
+        try {
+            wrapper.updateOccurrences(doc);
+            assert.deepStrictEqual(rangesOf(wrapper), [
+                [0, 0, 0, 0],
+                [0, 2, 0, 2],
+            ]);
+        } finally {
+            wrapper.dispose();
+        }
+    });
+
+    for (const { pattern, flags, text, expected } of [
+        {
+            pattern: 'todo',
+            flags: 'i',
+            text: 'TODO and todo',
+            expected: [
+                [1, 0, 1, 4],
+                [1, 9, 1, 13],
+            ],
+        },
+        {
+            pattern: 'x?',
+            flags: 'g',
+            text: 'x x',
+            expected: [
+                [1, 0, 1, 1],
+                [1, 1, 1, 1],
+                [1, 2, 1, 3],
+                [1, 3, 1, 3],
+            ],
+        },
+    ]) {
+        test(`rescans edited lines without repeats for /${pattern}/${flags}`, async () => {
+            const doc = await vscode.workspace.openTextDocument({ content: 'before\nedit me\nafter' });
+            const wrapper = new DecorationTypeWrapper(doc, ruleFor(pattern, flags), logger);
+            try {
+                const range = doc.lineAt(1).range;
+                const rangeOffset = doc.offsetAt(range.start);
+                const rangeLength = doc.getText(range).length;
+                const edit = new vscode.WorkspaceEdit();
+                edit.replace(doc.uri, range, text);
+                assert.ok(await vscode.workspace.applyEdit(edit));
+                assert.strictEqual(wrapper.generateOccurrencesOnChange({ range, rangeOffset, rangeLength, text }), true);
+                assert.deepStrictEqual(rangesOf(wrapper), expected);
+            } finally {
+                wrapper.dispose();
+            }
+        });
+    }
+});
