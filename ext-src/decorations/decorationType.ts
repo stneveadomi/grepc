@@ -145,9 +145,9 @@ export class DecorationTypeWrapper {
             return false;
         }
 
-        // if there is a new line, we just need to recalculate everything.
-        // similarily if there is a deletion, ditto.
-        if ((contentChange.text.length === 0 && !contentChange.range.isSingleLine) || /[\n\r]/g.test(contentChange.text)) {
+        // Removing or inserting line breaks can shift every match after the edit.
+        // The old end line may no longer exist in the updated document.
+        if (!contentChange.range.isSingleLine || /[\n\r]/.test(contentChange.text)) {
             vscode.window.visibleTextEditors
                 .filter((editor) => editor.document === this.document)
                 .forEach((editor) => {
