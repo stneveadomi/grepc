@@ -119,6 +119,30 @@ suite('DecorationTypeWrapper', () => {
         assert.ok(result.range?.isEqual(expectedResultRange));
     });
 
+    for (const endLine of [3, 5]) {
+        test(`generateOccurrencesOnChange() -> replaces a selection through line ${endLine + 1} with one character`, async () => {
+            const document = await vscode.workspace.openTextDocument({ content: '10\n20\n30\n40\n50\n60' });
+            const updated = new DecorationTypeWrapper(document, rule, logger);
+            const rescanned = new DecorationTypeWrapper(document, rule, logger);
+            try {
+                updated.updateOccurrences(document);
+                const range = new vscode.Range(1, 1, endLine, 1);
+                const change = { range, rangeOffset: document.offsetAt(range.start), rangeLength: document.getText(range).length, text: 'x' };
+                const edit = new vscode.WorkspaceEdit();
+                edit.replace(document.uri, range, change.text);
+                assert.ok(await vscode.workspace.applyEdit(edit));
+
+                assert.ok(updated.generateOccurrencesOnChange(change));
+                rescanned.updateOccurrences(document);
+                assert.deepStrictEqual(updated.activeOccurrences, rescanned.activeOccurrences);
+                assert.deepStrictEqual(updated.decorationOptions, rescanned.decorationOptions);
+            } finally {
+                updated.dispose();
+                rescanned.dispose();
+            }
+        });
+    }
+
     test('getFullLineRange() -> single line', async () => {
         const range1 = dt.activeOccurrences[0];
         const observed = dt.getFullLineRange(range1);
