@@ -56,14 +56,19 @@ export class ReleaseNotesWebview {
         this.webviewPanel.webview.html = await this.getWebviewHtml(this.webviewPanel.webview);
     }
 
+    private async readChangelog() {
+        // vsce packages CHANGELOG.md as changelog.md, and some file systems are case-sensitive.
+        // A checkout (extension development host) still has the upper-case name.
+        const read = (name: string) => vscode.workspace.fs.readFile(vscode.Uri.joinPath(this.context.extensionUri, name));
+        const bytes = await Promise.resolve(read('changelog.md')).catch(() => read('CHANGELOG.md'));
+        return new TextDecoder('UTF-8').decode(bytes);
+    }
+
     async getWebviewHtml(webview: vscode.Webview) {
         const nonce = getNonce();
         const stylesUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'ext-src', 'release-notes-ui', 'release-notes.css'));
         const bannerUri = webview.asWebviewUri(vscode.Uri.joinPath(this.context.extensionUri, 'media', 'GREPC-grey-dark.svg'));
-        const changelogUri = vscode.Uri.joinPath(this.context.extensionUri, 'CHANGELOG.md');
-
-        const clBytes = await vscode.workspace.fs.readFile(changelogUri);
-        const changelog = new TextDecoder('UTF-8').decode(clBytes);
+        const changelog = await this.readChangelog();
         const mdConverter = new Showdown.Converter();
         return /*html*/ `
             <!DOCTYPE html>
