@@ -21,6 +21,7 @@ vsc-extension-quickstart.md
 .vscode-test.mjs
 eslint.config.mjs
 .husky/**/*
+scripts/**
 !ext-src/release-notes-ui/release-notes.css
 
 # Repo-only docs. README links to docs/ are rewritten by vsce to point at GitHub.
