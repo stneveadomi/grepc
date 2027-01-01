@@ -9,6 +9,7 @@ ext-src/**
 .nvmrc
 **/.npmrc
 .agents/**
+.claude/**
 webpack.config.js
 vsc-extension-quickstart.md
 **/tsconfig.json

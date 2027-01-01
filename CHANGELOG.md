@@ -14,7 +14,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Changed
 
 - The rule editor now runs on Angular 22.
-- Smaller download: unused dependencies and repository-only files are no longer packaged.
+- The color picker's hex field no longer accepts 3-digit shorthand such as `#abc`.
+- Slightly smaller download: fewer bundled dependencies, and repository-only files are no longer packaged.
 
 ### Fixed
 

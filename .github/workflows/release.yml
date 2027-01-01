@@ -13,12 +13,10 @@ concurrency:
     cancel-in-progress: false
 
 jobs:
-    release:
+    build:
         runs-on: ubuntu-latest
         permissions:
-            contents: write
-            # Lets vsce exchange a GitHub OIDC token for a short-lived Marketplace credential.
-            id-token: write
+            contents: read
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -51,10 +49,34 @@ jobs:
                   name: vsix
                   path: grepc-${{ env.VERSION }}.vsix
                   if-no-files-found: error
+
+    # A separate job, so that install scripts and tests in the build never run with a
+    # token that can publish.
+    publish:
+        needs: build
+        runs-on: ubuntu-latest
+        permissions:
+            contents: write
+            # Lets vsce exchange a GitHub OIDC token for a short-lived Marketplace credential.
+            id-token: write
+        steps:
+            - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+              with:
+                  persist-credentials: false
+            - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+              with:
+                  node-version-file: .nvmrc
+                  check-latest: true
+                  package-manager-cache: false
+            - name: Install vsce
+              run: npm ci --ignore-scripts
+            - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+              with:
+                  name: vsix
+            # Needs a Trusted Publishing policy on the publisher naming this repository and workflow file.
             - name: Publish to Visual Studio Marketplace
-              # Needs a Trusted Publishing policy on the publisher naming this repository and workflow file.
-              run: npx vsce publish --oidc --packagePath "grepc-$VERSION.vsix"
+              run: npx --no-install vsce publish --oidc --packagePath grepc-*.vsix
             - name: Create GitHub Release
               uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
               with:
-                  files: grepc-${{ env.VERSION }}.vsix
+                  files: grepc-*.vsix
