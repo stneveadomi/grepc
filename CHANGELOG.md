@@ -5,6 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.4.0]
+
+### Notes
+
+- A maintenance release: the toolchain and dependencies behind grepc have been brought up to date.
+
+### Changed
+
+- The rule editor now runs on Angular 22.
+- Smaller download: unused dependencies and repository-only files are no longer packaged.
+
+### Fixed
+
+- Release notes now load on case-sensitive file systems, such as Linux.
+- Fixed the broken CI badge in the release notes.
+
 ## [1.3.1]
 
 ### Notes

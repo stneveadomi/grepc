@@ -1,5 +1,5 @@
 # Minimal tag-driven release. Phase 2 of ROADMAP.md adds attestation, Open VSX,
-# CHANGELOG release notes, a release environment and OIDC publishing.
+# CHANGELOG release notes, a release environment and OIDC publishing to Open VSX.
 name: Release
 
 on:
@@ -17,6 +17,8 @@ jobs:
         runs-on: ubuntu-latest
         permissions:
             contents: write
+            # Lets vsce exchange a GitHub OIDC token for a short-lived Marketplace credential.
+            id-token: write
         steps:
             - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
               with:
@@ -50,9 +52,8 @@ jobs:
                   path: grepc-${{ env.VERSION }}.vsix
                   if-no-files-found: error
             - name: Publish to Visual Studio Marketplace
-              run: npx vsce publish --packagePath "grepc-$VERSION.vsix"
-              env:
-                  VSCE_PAT: ${{ secrets.VSCE_PAT }}
+              # Needs a Trusted Publishing policy on the publisher naming this repository and workflow file.
+              run: npx vsce publish --oidc --packagePath "grepc-$VERSION.vsix"
             - name: Create GitHub Release
               uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
               with:
